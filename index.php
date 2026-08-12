@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Too many failed login attempts. Please wait ' . LOCKOUT_MINUTES . ' minutes before trying again.';
         } else {
             // --- Fetch user ---
-            $stmt = $conn->prepare("SELECT UserID, Name, Email, Password, Role FROM users WHERE Email = ?");
+            $stmt = $conn->prepare("SELECT UserID, Name, Email, Password, Role, Status FROM users WHERE Email = ?");
             $stmt->bind_param('s', $email);
             $stmt->execute();
             $user = $stmt->get_result()->fetch_assoc();
@@ -109,22 +109,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .form-box {
             background:#fff; padding:48px 40px;
-            width:360px; display:flex; flex-direction:column; justify-content:center;
+            width:380px; display:flex; flex-direction:column; justify-content:center;
+            flex-shrink:0;
         }
         .form-box h2 { font-size:22px; font-weight:800; color:#1a3a5c; margin-bottom:4px; }
         .form-box p  { font-size:13px; color:#718096; margin-bottom:26px; }
         .form-group { margin-bottom:16px; }
-        .logo-img {height:100px;width:auto;object-fit:contain;}
+        .logo-img { height:100px; width:auto; object-fit:contain; }
+        .mobile-brand { display:none; text-align:center; margin-bottom:20px; }
+        .mobile-brand img { height:70px; width:auto; margin-bottom:8px; }
+        .mobile-brand h3 { color:#1a3a5c; font-weight:800; font-size:18px; }
         
         label { display:block; font-size:12px; font-weight:700; color:#4a5568; margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px; }
         input[type=email], input[type=password] {
-            width:100%; padding:11px 14px;
+            width:100%; padding:12px 14px;
             border:1.5px solid #cbd5e0; border-radius:8px;
-            font-size:14px; transition:border .2s;
+            font-size:15px; transition:border .2s;
         }
         input:focus { outline:none; border-color:#1a3a5c; }
         .btn-login {
-            width:100%; padding:13px; background:#1a3a5c; color:#fff;
+            width:100%; padding:14px; background:#1a3a5c; color:#fff;
             border:none; border-radius:8px; font-size:15px; font-weight:700;
             cursor:pointer; margin-top:6px; transition:background .2s;
         }
@@ -135,37 +139,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .alert-info    { background:#bee3f8; color:#2a4365; border-left:4px solid #3182ce; }
 
         .divider { height:1px; background:#e2e8f0; margin:18px 0; }
+        .forgot-link { text-align:left; font-size:13px; color:#718096; }
+        .forgot-link a { color:#1a3a5c; font-weight:700; text-decoration:none; }
         .reg-link { text-align:center; font-size:13px; color:#718096; }
         .reg-link a { color:#1a3a5c; font-weight:700; text-decoration:none; }
 
         .demo { margin-top:20px; background:#f7fafc; border-radius:8px; padding:14px; }
         .demo h4 { font-size:11px; color:#718096; font-weight:700; text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
-        .demo-row { display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:1px solid #e2e8f0; }
+        .demo-row { display:flex; justify-content:space-between; font-size:12px; padding:6px 0; border-bottom:1px solid #e2e8f0; gap:8px; }
         .demo-row:last-child { border-bottom:none; }
-        .demo-row b { color:#1a3a5c; }
-        .demo-row span { color:#718096; }
+        .demo-row b { color:#1a3a5c; word-break:break-all; }
+        .demo-row span { color:#718096; white-space:nowrap; }
+        
+        .external-link { color:inherit; text-decoration:underline; }
+        .external-link b { color:#1a3a5c; }
 
-        @media(max-width:680px){ .hero{display:none;} .form-box{width:100%;} }
+        /* Responsive Breakpoints */
+        @media(max-width:768px) {
+            body { padding:12px; }
+            .wrapper { flex-direction:column; border-radius:12px; }
+            .hero { padding:30px 20px; text-align:center; order:1; }
+            .hero p { margin-bottom:16px; }
+            .logo-img { height:75px; margin:0 auto; }
+            .form-box { width:100%; padding:32px 20px; order:2; }
+        }
+        @media(max-width:480px) {
+            .hero h1 { font-size:22px; }
+            .form-box h2 { font-size:20px; }
+            .demo-row { flex-direction:column; gap:2px; }
+        }
     </style>
 </head>
 <body>
 <div class="wrapper">
     <div class="hero">
-        <img src="../assets/unimy_logo.png" alt="unimy_logo.png" class="logo-img"><br>
+        <img src="../assets/unimy_logo.png" alt="UNIMY Logo" class="logo-img"><br>
         <h1>UNIMY Sports Club</h1>
         <p>A centralised platform for managing sports club memberships, events, attendance, and announcements at UNIMY.</p>
-        <p>*Mini project for System Analysis and Design.</p>
+        <p>*Mini project for System Analysis and Design.<br>
+        <a class="external-link" href="https://forms.gle/CD64LGLd2dWacB9i6" target="_blank" rel="noopener"><b>User Acceptance Testing</b></a></p>
         <div class="demo">
             <h4>Demo Accounts</h4>
             <div class="demo-row"><b>admin@unimy.edu.my</b><span>Admin@123</span></div>
             <div class="demo-row"><b>student1@unimy.edu.my</b><span>Student@123</span></div>
-            <div class="demo-row"><b>student2@unimy.edu.my</b><span>Student@123</span></div>
-            <div class="demo-row"><b>student3@unimy.edu.my</b><span>Student@123</span></div>
-            <div class="demo-row"><b>student4@unimy.edu.my</b><span>Student@123</span></div>
-            <div class="demo-row"><b>coach@unimy.edu.my</b><span>Coach@123</span></div>
-            <div class="demo-row"><b>management@unimy.edu.my</b><span>Mgmt@123</span></div>
+            <div class="demo-row"><b>coach1@unimy.edu.my</b><span>Coach@123</span></div>
+            <div class="demo-row"><b>mgmt@unimy.edu.my</b><span>Mgmt@123</span></div>
         </div>
     </div>
+    
     <div class="form-box">
         <h2>Welcome Back</h2>
         <p>Sign in to your account</p>
@@ -181,16 +202,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?= csrfField() ?>
             <div class="form-group">
                 <label>Email Address</label>
-                <input type="email" name="email" placeholder="yourname@unimy.edu.my" required
+                <input type="email" name="email" placeholder="id@unimy.edu.my" required
                        value="<?= isset($_POST['email']) ? e($_POST['email']) : '' ?>">
             </div>
             <div class="form-group">
                 <label>Password</label>
                 <input type="password" name="password" placeholder="Enter password" required>
             </div>
+            <div class="forgot-link"><a href="change_password.php">Forgot password?</a></div><br>
             <button type="submit" class="btn-login">Sign In →</button>
         </form>
-
         <div class="divider"></div>
         <div class="reg-link">New student? <a href="register.php">Register here</a></div>
     </div>

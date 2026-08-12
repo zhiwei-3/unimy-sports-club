@@ -184,11 +184,9 @@ $stmt->execute(); $clubs = $stmt->get_result(); $stmt->close();
                         <?php if (in_array($c['ClubID'], $myClubIds)): ?>
                             <span class="badge badge-success">✓ Joined</span>
                             <a href="clubs.php?leave=<?= $c['ClubID'] ?>"
-                               onclick="return confirm('Leave <?= e($c['ClubName']) ?>?')"
                                class="btn btn-danger btn-sm">Leave</a>
                         <?php else: ?>
                             <a href="clubs.php?join=<?= $c['ClubID'] ?>"
-                               onclick="return confirm('Join <?= e($c['ClubName']) ?>?')"
                                class="btn btn-warning btn-sm">Join</a>
                         <?php endif; ?>
                     <?php elseif ($role === 'student'): ?>

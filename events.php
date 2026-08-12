@@ -41,32 +41,75 @@ if ($role === 'student' && isset($_GET['register'])) {
     $eventId = (int)$_GET['register'];
     $uid     = $_SESSION['user_id'];
 
-    // Must be an approved member
-    $stmt = $conn->prepare("SELECT m.MemberID FROM members m JOIN users u ON m.UserID=u.UserID WHERE m.UserID=? AND u.Status='approved'");
-    $stmt->bind_param('i', $uid);
-    $stmt->execute();
-    $member = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
+    // Check if event has passed
+    $ev_stmt = $conn->prepare("SELECT EventDate FROM events WHERE EventID=?");
+    $ev_stmt->bind_param('i', $eventId);
+    $ev_stmt->execute();
+    $ev_data = $ev_stmt->get_result()->fetch_assoc();
+    $ev_stmt->close();
 
-    if (!$member) {
-        $msg = '<div class="alert alert-error">Only approved members can register for events.</div>';
+    if ($ev_data && strtotime($ev_data['EventDate']) < strtotime('today')) {
+        $msg = '<div class="alert alert-error">Cannot register for past events.</div>';
     } else {
-        $mid = $member['MemberID'];
-        // Check duplicate
-        $chk = $conn->prepare("SELECT RegID FROM event_registrations WHERE MemberID=? AND EventID=?");
-        $chk->bind_param('ii', $mid, $eventId);
-        $chk->execute();
-        $chk->store_result();
-        if ($chk->num_rows > 0) {
-            $msg = '<div class="alert alert-info">You are already registered for this event.</div>';
+        // Must be an approved member
+        $stmt = $conn->prepare("SELECT m.MemberID FROM members m JOIN users u ON m.UserID=u.UserID WHERE m.UserID=? AND u.Status='approved'");
+        $stmt->bind_param('i', $uid);
+        $stmt->execute();
+        $member = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$member) {
+            $msg = '<div class="alert alert-error">Only approved members can register for events.</div>';
         } else {
-            $ins = $conn->prepare("INSERT INTO event_registrations (MemberID, EventID) VALUES (?,?)");
-            $ins->bind_param('ii', $mid, $eventId);
-            $ins->execute();
-            $ins->close();
-            $msg = '<div class="alert alert-success">✅ Registered for event successfully!</div>';
+            $mid = $member['MemberID'];
+            // Check duplicate
+            $chk = $conn->prepare("SELECT RegID FROM event_registrations WHERE MemberID=? AND EventID=?");
+            $chk->bind_param('ii', $mid, $eventId);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) {
+                $msg = '<div class="alert alert-info">You are already registered for this event.</div>';
+            } else {
+                $ins = $conn->prepare("INSERT INTO event_registrations (MemberID, EventID) VALUES (?,?)");
+                $ins->bind_param('ii', $mid, $eventId);
+                $ins->execute();
+                $ins->close();
+                $msg = '<div class="alert alert-success">✅ Registered for event successfully!</div>';
+            }
+            $chk->close();
         }
-        $chk->close();
+    }
+}
+
+// ── Student: Leave / Unregister from an event
+if ($role === 'student' && isset($_GET['leave'])) {
+    $eventId = (int)$_GET['leave'];
+    $uid     = $_SESSION['user_id'];
+
+    // Check if the event date has passed
+    $ev_stmt = $conn->prepare("SELECT EventDate FROM events WHERE EventID=?");
+    $ev_stmt->bind_param('i', $eventId);
+    $ev_stmt->execute();
+    $ev_data = $ev_stmt->get_result()->fetch_assoc();
+    $ev_stmt->close();
+
+    if ($ev_data && strtotime($ev_data['EventDate']) < strtotime('today')) {
+        $msg = '<div class="alert alert-error">Cannot unregister from an event that has already passed.</div>';
+    } else {
+        $stmt = $conn->prepare("SELECT MemberID FROM members WHERE UserID=?");
+        $stmt->bind_param('i', $uid);
+        $stmt->execute();
+        $stmt->bind_result($mid);
+        $stmt->fetch();
+        $stmt->close();
+
+        if ($mid) {
+            $del = $conn->prepare("DELETE FROM event_registrations WHERE MemberID=? AND EventID=?");
+            $del->bind_param('ii', $mid, $eventId);
+            $del->execute();
+            $del->close();
+            $msg = '<div class="alert alert-success">✅ You have left the event.</div>';
+        }
     }
 }
 
@@ -166,11 +209,17 @@ if ($role === 'student') {
                     </span>
                 </td>
                 <td>
-                    <?php if ($role === 'student' && !$past): ?>
+                    <?php if ($role === 'student'): ?>
                         <?php if (in_array($ev['EventID'], $myRegs)): ?>
                             <span class="badge badge-success">✓ Registered</span>
-                        <?php else: ?>
+                            <?php if (!$past): ?>
+                                <a href="events.php?leave=<?= $ev['EventID'] ?>"
+                                   class="btn btn-danger btn-sm">Leave</a>
+                            <?php endif; ?>
+                        <?php elseif (!$past): ?>
                             <a href="events.php?register=<?= $ev['EventID'] ?>" class="btn btn-warning btn-sm">Register</a>
+                        <?php else: ?>
+                            <span style="color:#a0aec0;font-size:12px;">—</span>
                         <?php endif; ?>
                     <?php elseif ($role === 'admin'): ?>
                         <a href="events.php?delete=<?= $ev['EventID'] ?>"

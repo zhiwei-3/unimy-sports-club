@@ -1,7 +1,7 @@
 <?php
 
 // --- Database ---
-define('DB_HOST', 'sql113.infinityfree.com');
+define('DB_HOST', '');
 define('DB_USER', '');
 define('DB_PASS', '');
 define('DB_NAME', '');

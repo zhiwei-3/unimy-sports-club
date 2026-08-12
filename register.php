@@ -7,18 +7,18 @@ if (isset($_SESSION['user_id'])) {
 }
 
 // ── Gmail SMTP settings — change these to your Gmail credentials
-define('SMTP_HOST', 'ssl://smtp.gmail.com');
+define('SMTP_HOST', '');
 define('SMTP_PORT', 465);
-define('SMTP_USER', '');   // ← your Gmail
-define('SMTP_PASS', '');       // ← Gmail SMTP Password
-define('SMTP_FROM', '');
+define('SMTP_USER', ''); // Gmail
+define('SMTP_PASS', ''); // Gmail SMTP Password
+define('SMTP_FROM', ''); // Gamil
 define('SMTP_NAME', 'UNIMY Sports Club');
 
 // ── Send email via Gmail SMTP (no PHPMailer needed)
 function sendOTPEmail(string $toEmail, string $toName, string $otp): bool {
-    $host    = SMTP_HOST;
-    $port    = SMTP_PORT;
-    $from    = SMTP_FROM;
+    $host     = SMTP_HOST;
+    $port     = SMTP_PORT;
+    $from     = SMTP_FROM;
     $fromName = SMTP_NAME;
 
     $subject = 'UNIMY Sports Club — Email Verification OTP';
@@ -90,16 +90,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password  = $_POST['password']       ?? '';
     $confirm   = $_POST['confirm']        ?? '';
 
+    // Parse email components
+    $emailParts  = explode('@', $email);
+    $emailPrefix = $emailParts[0] ?? '';
+    $emailDomain = $emailParts[1] ?? '';
+
+    // Domain validation flags
+    $allowedDomains = ['student.unimy.edu.my', 'unimy.edu.my'];
+    $isStudentDomain = ($emailDomain === 'student.unimy.edu.my');
+    $isStaffDomain   = ($emailDomain === 'unimy.edu.my');
+
     if (strlen($name) < 3) {
         $error = 'Full name must be at least 3 characters.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Please enter a valid email address.';
+    } elseif (!in_array($emailDomain, $allowedDomains, true)) {
+        // Reject any domain that isn't @student.unimy.edu.my or @unimy.edu.my
+        $error = 'Only official university emails (<strong>@student.unimy.edu.my</strong> or <strong>@unimy.edu.my</strong>) are allowed to register.';
     } elseif (!preg_match('/^\d{8}$/', $studentid)) {
         $error = 'Student ID must be exactly 8 digits (e.g. 20260001).';
     } elseif (strlen($password) < 8) {
         $error = 'Password must be at least 8 characters.';
     } elseif ($password !== $confirm) {
         $error = 'Passwords do not match.';
+    } elseif ($isStudentDomain && $emailPrefix !== $studentid) {
+        // Student ID mismatch check for student emails
+        $error = 'Your Student ID does not match your email address. Your email should be <strong>' . e($studentid) . '@student.unimy.edu.my</strong>.';
     } else {
         // Check duplicates
         $chk = $conn->prepare("SELECT UserID FROM users WHERE Email=?");
@@ -115,16 +131,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($sidExists) {
             $error = 'This Student ID is already registered.';
         } else {
-            // ── Auto-approve check: studentid must match email prefix AND domain must be unimy
-            $emailPrefix = explode('@', $email)[0];
-            $emailDomain = explode('@', $email)[1] ?? '';
-            $isUniversityEmail = ($emailPrefix === $studentid && $emailDomain === 'student.unimy.edu.my');
-
-            // All students start as pending — university email gets OTP, others wait for admin
+            // Assign role and status based on domain
+            $role   = $isStaffDomain ? 'staff' : 'student';
             $status = 'pending';
-            $hash = password_hash($password, PASSWORD_BCRYPT);
-            $stmt = $conn->prepare("INSERT INTO users (Name, Email, Password, Role, PhoneNumber, Status) VALUES (?,?,?,'student',?,?)");
-            $stmt->bind_param('sssss', $name, $email, $hash, $phone, $status);
+            
+            $hash   = password_hash($password, PASSWORD_BCRYPT);
+            $stmt   = $conn->prepare("INSERT INTO users (Name, Email, Password, Role, PhoneNumber, Status) VALUES (?,?,?,?,?,?)");
+            $stmt->bind_param('ssssss', $name, $email, $hash, $role, $phone, $status);
             $stmt->execute();
             $userId = $conn->insert_id;
             $stmt->close();
@@ -134,33 +147,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt2->execute();
             $stmt2->close();
 
-            if ($isUniversityEmail) {
-                // Generate 6-digit OTP
-                $otp       = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-                $expiresAt = date('Y-m-d H:i:s', strtotime('+15 minutes'));
+            // Generate 6-digit OTP
+            $otp       = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $expiresAt = date('Y-m-d H:i:s', strtotime('+15 minutes'));
 
-                // Delete any old OTPs for this user
-                $del = $conn->prepare("DELETE FROM email_verifications WHERE UserID=?");
-                $del->bind_param('i', $userId); $del->execute(); $del->close();
+            // Delete any old OTPs for this user
+            $del = $conn->prepare("DELETE FROM email_verifications WHERE UserID=?");
+            $del->bind_param('i', $userId); $del->execute(); $del->close();
 
-                // Store OTP
-                $ins = $conn->prepare("INSERT INTO email_verifications (UserID, OTP, ExpiresAt) VALUES (?,?,?)");
-                $ins->bind_param('iss', $userId, $otp, $expiresAt);
-                $ins->execute(); $ins->close();
+            // Store OTP
+            $ins = $conn->prepare("INSERT INTO email_verifications (UserID, OTP, ExpiresAt) VALUES (?,?,?)");
+            $ins->bind_param('iss', $userId, $otp, $expiresAt);
+            $ins->execute(); $ins->close();
 
-                // Send email
-                $sent = sendOTPEmail($email, $name, $otp);
+            // Send email
+            $sent = sendOTPEmail($email, $name, $otp);
 
-                if ($sent) {
-                    // Redirect to verify page
-                    header('Location: verify.php?uid=' . $userId);
-                    exit();
-                } else {
-                    $error = 'Registration saved but we could not send the OTP email. Please check your SMTP settings in register.php.';
-                }
+            if ($sent) {
+                // Redirect to verify page
+                header('Location: verify.php?uid=' . $userId);
+                exit();
             } else {
-                // Non-university email — pending, wait for admin
-                $success = true;
+                $error = 'Registration saved but we could not send the OTP email. Please check your SMTP settings in register.php.';
             }
         }
     }
@@ -206,23 +214,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <h3 style="color:#744210;font-size:20px;margin-bottom:8px;">Registration Submitted!</h3>
             <p style="color:#4a5568;font-size:14px;line-height:1.7;">
                 Your account is <strong>pending admin approval</strong>.<br><br>
-                Only <strong>student.unimy.edu.my</strong> emails get instant OTP verification.<br>
-                Please wait for the administrator to approve your account.
+                Please check your email for the verification OTP.
             </p>
             <br><a href="index.php" style="color:#1a3a5c;font-weight:700;">← Back to Login</a>
         </div>
     <?php else: ?>
         <div class="info-box">
-            ℹ️ Register using student email.
+            ℹ️ Register using only university email address.
         </div>
         <?php if ($error): ?>
-            <div class="alert-error"><?= e($error) ?></div>
+            <div class="alert-error"><?= $error ?></div>
         <?php endif; ?>
         <form method="POST" autocomplete="off">
             <?= csrfField() ?>
             <div class="form-group">
                 <label>Full Name</label>
-                <input type="text" name="name" placeholder="e.g. Ahmad Razif bin Aziz"
+                <input type="text" name="name" placeholder="e.g. Darren Jason Watkins Jr."
                        value="<?= e($_POST['name'] ?? '') ?>" required>
             </div>
             <div class="row">

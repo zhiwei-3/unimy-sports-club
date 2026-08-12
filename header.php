@@ -24,12 +24,14 @@ function isActive(string $page): string {
         .navbar{background:linear-gradient(360deg,#1a3a5c,#0f2640);color:#fff;padding:0 20px;display:flex;align-items:center;justify-content:space-between;height:60px;box-shadow:0 2px 10px rgba(0,0,0,.35);position:sticky;top:0;z-index:200;}
         .brand{font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px;white-space:nowrap;}
         .brand span{color:#c61f49;}
+        .home-btn {color: inherit;text-decoration:none;}
         .logo-img {height:40px;width:auto;object-fit:contain;}
         .nav-links{display:flex;gap:2px;align-items:center;}
         .nav-links a{color:#cbd5e0;text-decoration:none;padding:8px 11px;border-radius:6px;font-size:13px;transition:all .15s;white-space:nowrap;}
         .nav-links a:hover,.nav-links a.active{background:rgba(255,255,255,.15);color:#fff;}
         .nav-user{display:flex;align-items:center;gap:8px;font-size:13px;}
         .badge-role{background:#f6c90e;color:#1a3a5c;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:800;text-transform:uppercase;}
+        .btn-darkmode{}
         .btn-logout{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);padding:5px 12px;border-radius:6px;font-size:12px;text-decoration:none;transition:all .2s;}
         .btn-logout:hover{background:#e53e3e;border-color:#e53e3e;}
 
@@ -114,11 +116,62 @@ function isActive(string $page): string {
         @media(max-width:360px){
             .stats-grid{grid-template-columns:1fr;}
         }
+
+        /* ── Dark Mode ── */
+        body.dark-mode {
+            background:#0f1923;
+            color:#e2e8f0;
+        }
+        body.dark-mode .navbar {
+            background:linear-gradient(360deg,#0a1628,#071020);
+        }
+        body.dark-mode .card {
+            background:#1a2535;
+            box-shadow:0 2px 8px rgba(0,0,0,.3);
+        }
+        body.dark-mode .page-title { color:#90cdf4; }
+        body.dark-mode th { background:#0a1628; }
+        body.dark-mode td { border-bottom-color:#2d3748; }
+        body.dark-mode tbody tr:hover td { background:#1e2d40; }
+        body.dark-mode .stat-card { background:#1a2535; }
+        body.dark-mode .stat-num { color:#90cdf4; }
+        body.dark-mode .stat-lbl { color:#a0aec0; }
+        body.dark-mode .form-group input,
+        body.dark-mode .form-group select,
+        body.dark-mode .form-group textarea {
+            background:#0f1923;
+            border-color:#2d3748;
+            color:#e2e8f0;
+        }
+        body.dark-mode .form-group label { color:#a0aec0; }
+        body.dark-mode h3 { color:#90cdf4 !important; }
+        body.dark-mode [style*="color:#1a3a5c"] { color:#90cdf4 !important; }
+        body.dark-mode [style*="color:#4a5568"] { color:#a0aec0 !important; }
+        body.dark-mode [style*="color:#718096"] { color:#718096 !important; }
+        body.dark-mode [style*="background:#fff"] { background:#1a2535 !important; }
+        body.dark-mode [style*="background:white"] { background:#1a2535 !important; }
+        body.dark-mode [style*="border-bottom:1px solid #e2e8f0"] { border-bottom-color:#2d3748 !important; }
+        body.dark-mode [style*="border:1px solid #e2e8f0"] { border-color:#2d3748 !important; }
+
+        .dark-toggle {
+            background: rgba(255,255,255,.1);
+            border: 1px solid rgba(255,255,255,.2);
+            color: #fff;
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all .2s;
+            line-height: 1;
+        }
+        .dark-toggle:hover { background: rgba(255,255,255,.2); }
     </style>
 </head>
 <body>
 <nav class="navbar">
-    <div class="brand"><img src="../assets/unimy_logo.png" alt="unimy_logo.png" class="logo-img"><span>UNIMY</span> Sports Club</div>
+    <a class="home-btn" href="dashboard.php"<?= isActive('dashboard.php') ?>>
+        <div class="brand"><img src="../assets/unimy_logo.png" alt="unimy_logo.png" class="logo-img"><span>UNIMY</span> Sports Club</div>
+    </a>
 
     <div class="nav-links">
         <a href="dashboard.php" <?= isActive('dashboard.php') ?>>Dashboard</a>
@@ -152,6 +205,7 @@ function isActive(string $page): string {
     <div class="nav-user">
         <span class="uname"><?= e($uname) ?></span>
         <span class="badge-role"><?= ucfirst($role) ?></span>
+        <button class="dark-toggle" id="darkToggle" title="Toggle dark mode">🌙</button>
         <a href="logout.php" class="btn-logout">Logout</a>
         <button class="hamburger" id="hamburger" aria-label="Menu">
             <span></span><span></span><span></span>
@@ -166,7 +220,6 @@ function isActive(string $page): string {
     <a href="dashboard.php" <?= isActive('dashboard.php') ?>>🏠 Dashboard</a>
     <a href="profile.php"   <?= isActive('profile.php') ?>>👤 My Profile</a>
     <?php if ($role === 'student'): ?>
-        <a href="my_profile.php"      <?= isActive('my_profile.php') ?>>👤 My Profile</a>
         <a href="events.php"          <?= isActive('events.php') ?>>📅 Events</a>
         <a href="attendance_view.php" <?= isActive('attendance_view.php') ?>>📋 Attendance</a>
         <a href="announcements.php"   <?= isActive('announcements.php') ?>>📢 Announcements</a>
@@ -203,6 +256,20 @@ mob.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
     mob.classList.remove('open');
     document.body.style.overflow = '';
 }));
+
+// Dark mode toggle
+const darkToggle = document.getElementById('darkToggle');
+const savedTheme = localStorage.getItem('theme');
+if (savedTheme === 'dark') {
+    document.body.classList.add('dark-mode');
+    darkToggle.textContent = '☀️';
+}
+darkToggle.addEventListener('click', () => {
+    document.body.classList.toggle('dark-mode');
+    const isDark = document.body.classList.contains('dark-mode');
+    darkToggle.textContent = isDark ? '☀️' : '🌙';
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+});
 </script>
 
 <div class="main">
